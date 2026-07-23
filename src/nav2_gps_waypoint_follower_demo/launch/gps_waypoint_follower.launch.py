@@ -1,104 +1,178 @@
-# Copyright (c) 2018 Intel Corporation
-#
-# Modified for real robot GPS Navigation, no Gazebo simulation
 
 import os
 
 from ament_index_python.packages import get_package_share_directory
 
 from launch import LaunchDescription
-from launch.substitutions import LaunchConfiguration
-from launch.actions import IncludeLaunchDescription, DeclareLaunchArgument
-from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.actions import (
+    DeclareLaunchArgument,
+    IncludeLaunchDescription,
+)
 from launch.conditions import IfCondition
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
+
 from nav2_common.launch import RewrittenYaml
 
 
 def generate_launch_description():
-    bringup_dir = get_package_share_directory('nav2_bringup')
+    # ============================================================
+    # Package directories
+    # ============================================================
+    bringup_dir = get_package_share_directory("nav2_bringup")
 
     gps_wpf_dir = get_package_share_directory(
-        'nav2_gps_waypoint_follower_demo'
+        "nav2_gps_waypoint_follower_demo"
     )
 
-    launch_dir = os.path.join(gps_wpf_dir, 'launch')
-    params_dir = os.path.join(gps_wpf_dir, 'config')
+    launch_dir = os.path.join(gps_wpf_dir, "launch")
+    params_dir = os.path.join(gps_wpf_dir, "config")
 
-    nav2_params = os.path.join(params_dir, 'nav2_no_map_params.yaml')
-
-    configured_params = RewrittenYaml(
-        source_file=nav2_params,
-        root_key='',
-        param_rewrites='',
-        convert_types=True
+    default_nav2_params = os.path.join(
+        params_dir,
+        "nav2_no_map_params.yaml",
     )
 
-    use_rviz = LaunchConfiguration('use_rviz')
-    use_mapviz = LaunchConfiguration('use_mapviz')
-    use_robot_localization = LaunchConfiguration('use_robot_localization')
+    # ============================================================
+    # Launch configurations
+    # ============================================================
+    use_rviz = LaunchConfiguration("use_rviz")
+    use_mapviz = LaunchConfiguration("use_mapviz")
+    use_sim_time = LaunchConfiguration("use_sim_time")
+    autostart = LaunchConfiguration("autostart")
+    params_file = LaunchConfiguration("params_file")
 
+    # ============================================================
+    # Launch arguments
+    # ============================================================
     declare_use_rviz_cmd = DeclareLaunchArgument(
-        'use_rviz',
-        default_value='False',
-        description='Whether to start RViz'
+        "use_rviz",
+        default_value="False",
+        description="Whether to start RViz2",
     )
 
     declare_use_mapviz_cmd = DeclareLaunchArgument(
-        'use_mapviz',
-        default_value='True',
-        description='Whether to start Mapviz'
+        "use_mapviz",
+        default_value="False",
+        description="Whether to start Mapviz",
     )
 
-    declare_use_robot_localization_cmd = DeclareLaunchArgument(
-        'use_robot_localization',
-        default_value='True',
-        description='Whether to start robot_localization EKF/navsat'
+    declare_use_sim_time_cmd = DeclareLaunchArgument(
+        "use_sim_time",
+        default_value="False",
+        description="Use simulation clock if True",
     )
 
-    # Robot localization for real GPS + IMU + wheel odom
+    declare_autostart_cmd = DeclareLaunchArgument(
+        "autostart",
+        default_value="True",
+        description="Automatically activate Nav2 lifecycle nodes",
+    )
+
+    declare_params_file_cmd = DeclareLaunchArgument(
+        "params_file",
+        default_value=default_nav2_params,
+        description="Full path to the Nav2 parameters file",
+    )
+
+    # ============================================================
+    # Rewrite Nav2 YAML parameters
+    # ============================================================
+    configured_params = RewrittenYaml(
+        source_file=params_file,
+        root_key="",
+        param_rewrites={
+            "use_sim_time": use_sim_time,
+        },
+        convert_types=True,
+    )
+
+    # ============================================================
+    # Robot localization
+    # ============================================================
     robot_localization_cmd = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
-            os.path.join(launch_dir, 'dual_ekf_navsat.launch.py')
-        ),
-        condition=IfCondition(use_robot_localization)
-    )
-
-    # Nav2 for real robot, no simulation time
-    navigation2_cmd = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(bringup_dir, 'launch', 'navigation_launch.py')
+            os.path.join(
+                launch_dir,
+                "dual_ekf_navsat.launch.py",
+            )
         ),
         launch_arguments={
-            'use_sim_time': 'False',
-            'params_file': configured_params,
-            'autostart': 'True',
+            "use_sim_time": use_sim_time,
         }.items(),
     )
 
+    # ============================================================
+    # Navigation2
+    # ============================================================
+    navigation2_cmd = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(
+                bringup_dir,
+                "launch",
+                "navigation_launch.py",
+            )
+        ),
+        launch_arguments={
+            "use_sim_time": use_sim_time,
+            "params_file": configured_params,
+            "autostart": autostart,
+        }.items(),
+    )
+
+    # ============================================================
+    # RViz2
+    # ============================================================
     rviz_cmd = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
-            os.path.join(bringup_dir, 'launch', 'rviz_launch.py')
+            os.path.join(
+                bringup_dir,
+                "launch",
+                "rviz_launch.py",
+            )
         ),
-        condition=IfCondition(use_rviz)
+        launch_arguments={
+            "use_sim_time": use_sim_time,
+        }.items(),
+        condition=IfCondition(use_rviz),
     )
 
+    # ============================================================
+    # Mapviz
+    # ============================================================
     mapviz_cmd = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
-            os.path.join(launch_dir, 'mapviz.launch.py')
+            os.path.join(
+                launch_dir,
+                "mapviz.launch.py",
+            )
         ),
-        condition=IfCondition(use_mapviz)
+        launch_arguments={
+            "use_sim_time": use_sim_time,
+        }.items(),
+        condition=IfCondition(use_mapviz),
     )
 
-    ld = LaunchDescription()
+    # ============================================================
+    # Launch description
+    # ============================================================
+    return LaunchDescription(
+        [
+            # Arguments must be declared first
+            declare_use_rviz_cmd,
+            declare_use_mapviz_cmd,
+            declare_use_sim_time_cmd,
+            declare_autostart_cmd,
+            declare_params_file_cmd,
 
-    ld.add_action(declare_use_rviz_cmd)
-    ld.add_action(declare_use_mapviz_cmd)
-    ld.add_action(declare_use_robot_localization_cmd)
+            # Localization
+            robot_localization_cmd,
 
-    # No Gazebo for real robot
-    ld.add_action(robot_localization_cmd)
-    ld.add_action(navigation2_cmd)
-    ld.add_action(rviz_cmd)
-    ld.add_action(mapviz_cmd)
+            # Navigation
+            navigation2_cmd,
 
-    return ld
+            # Visualization
+            rviz_cmd,
+            mapviz_cmd,
+        ]
+    )

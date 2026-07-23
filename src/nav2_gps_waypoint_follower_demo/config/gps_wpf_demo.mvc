@@ -7,9 +7,9 @@ enable_antialiasing: true
 show_displays: true
 show_status_bar: true
 show_capture_tools: true
-window_width: 1920
+window_width: 1850
 window_height: 1016
-view_scale: 0.564473748
+view_scale: 0.999999702
 offset_x: -55.0469894
 offset_y: -4.65194941
 use_latest_transforms: true
@@ -17,26 +17,27 @@ background: "#a0a0a4"
 image_transport: raw
 displays:
   - type: mapviz_plugins/tile_map
-    name: new display
+    name: Satellite Map
     config:
       visible: true
       collapsed: false
       custom_sources:
-        - base_url: https://tiles.stadiamaps.com/tiles/alidade_satellite/{level}/{x}/{y}.png?api_key=56dd3e6a-830a-4e58-8272-8f32584443c0
+        - base_url: https://tiles.stadiamaps.com/tiles/alidade_satellite/{level}/{x}/{y}.png?api_key=910b25cf-5862-4709-96c7-7554740e20c6
           max_zoom: 15
           name: Stadia (alidade_satellite)
           type: wmts
       bing_api_key: ""
+      stadia_api_key: ""
       source: Stadia (alidade_satellite)
   - type: mapviz_plugins/point_click_publisher
-    name: new display
+    name: Click GPS Waypoint
     config:
       visible: true
       collapsed: false
-      topic: clicked_point
+      topic: /clicked_point
       output_frame: wgs84
   - type: mapviz_plugins/tf_frame
-    name: new display
+    name: Robot Base Link
     config:
       visible: true
       collapsed: false
@@ -48,7 +49,7 @@ displays:
       static_arrow_sizes: true
       arrow_size: 53
   - type: mapviz_plugins/navsat
-    name: new display
+    name: Current GPS Position
     config:
       visible: true
       collapsed: false
@@ -56,4 +57,43 @@ displays:
       color: "#55aaff"
       draw_style: points
       position_tolerance: 0
-      buffer_size: 1
+      buffer_size: 0
+      qos_depth: 10
+      qos_history: 1
+      qos_reliability: 1
+      qos_durability: 2
+  - type: mapviz_plugins/navsat
+    name: GPS Waypoints
+    config:
+      visible: true
+      collapsed: false
+      topic: /gps_waypoint_fix
+      color: "#ff0000"
+      draw_style: points
+      position_tolerance: 0
+      buffer_size: 100
+      qos_depth: 10
+      qos_history: 1
+      qos_reliability: 1
+      qos_durability: 2
+  - type: mapviz_plugins/marker
+    name: new display
+    config:
+      visible: true
+      collapsed: false
+      topic: /gps_waypoints/markers
+      qos_depth: 10
+      qos_history: 1
+      qos_reliability: 1
+      qos_durability: 2
+  - type: mapviz_plugins/path
+    name: new display
+    config:
+      visible: true
+      collapsed: false
+      topic: /gps_waypoints/robot_path
+      color: "#00ff00"
+      qos_depth: 10
+      qos_history: 1
+      qos_reliability: 1
+      qos_durability: 2
